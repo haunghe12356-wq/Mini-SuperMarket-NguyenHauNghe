@@ -1,15 +1,26 @@
-﻿using System.Net.Http.Json;
+﻿using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Windows.Forms;
 
 namespace MiniSupermarket.WinForms
 {
     public partial class FormCustomerManagement : Form
     {
-        // Kết nối đến API /api/customers (Đảm bảo Port khớp với Backend của bạn)
-        private static readonly HttpClient _client = new HttpClient
+        // Tạo HttpClient có gắn kèm Token bảo mật (Đảm bảo Port khớp với Backend của bạn)
+        private HttpClient GetAuthenticatedClient()
         {
-            BaseAddress = new Uri("https://localhost:7123/api/")
-        };
+            var client = new HttpClient
+            {
+                BaseAddress = new Uri("https://localhost:7123/api/")
+            };
+
+            // Đính kèm Token vào Header theo chuẩn Bearer Authentication
+            if (!string.IsNullOrEmpty(SessionManager.JwtToken))
+            {
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", SessionManager.JwtToken);
+            }
+            return client;
+        }
 
         public FormCustomerManagement()
         {
@@ -19,6 +30,16 @@ namespace MiniSupermarket.WinForms
         // Tự động tải danh sách khách hàng khi mở Form
         private async void FormCustomerManagement_Load(object sender, EventArgs e)
         {
+            // Phân quyền giao diện: Chỉ Admin mới được phép thao tác nút Xóa khách hàng
+            if (SessionManager.CurrentRole != "Admin")
+            {
+                btnDelete.Enabled = false;
+                btnDelete.Text = "Xóa (Chỉ Admin)";
+            }
+
+            // Hiển thị thông tin vai trò đang đăng nhập trên tiêu đề Form
+            this.Text = $"Quản lý Khách hàng - Quyền hiện tại: {SessionManager.CurrentRole}";
+
             await LoadCustomersAsync();
         }
 
@@ -27,12 +48,13 @@ namespace MiniSupermarket.WinForms
         {
             try
             {
-                var customers = await _client.GetFromJsonAsync<List<CustomerDto>>("customers");
+                using var client = GetAuthenticatedClient(); // Sử dụng client đã gắn Bearer Token
+                var customers = await client.GetFromJsonAsync<List<CustomerDto>>("customers");
                 dgvCustomers.DataSource = customers;
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Lỗi kết nối Server: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Lỗi quyền truy cập hoặc mất kết nối: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -71,7 +93,8 @@ namespace MiniSupermarket.WinForms
                 MembershipRank = string.IsNullOrWhiteSpace(cboMembershipRank.Text) ? "Chuẩn" : cboMembershipRank.Text
             };
 
-            var response = await _client.PostAsJsonAsync("customers", newCustomer);
+            using var client = GetAuthenticatedClient();
+            var response = await client.PostAsJsonAsync("customers", newCustomer);
 
             if (response.IsSuccessStatusCode)
             {
@@ -81,7 +104,7 @@ namespace MiniSupermarket.WinForms
             }
             else
             {
-                MessageBox.Show("Thêm mới thất bại! Kiểm tra lại thông tin hoặc số điện thoại bị trùng.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(await ApiErrorHelper.DescribeAsync(response, "Thêm mới thất bại! Kiểm tra lại thông tin hoặc số điện thoại bị trùng."), "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -107,7 +130,8 @@ namespace MiniSupermarket.WinForms
                 MembershipRank = string.IsNullOrWhiteSpace(cboMembershipRank.Text) ? "Chuẩn" : cboMembershipRank.Text
             };
 
-            var response = await _client.PutAsJsonAsync($"customers/{id}", updateCustomer);
+            using var client = GetAuthenticatedClient();
+            var response = await client.PutAsJsonAsync($"customers/{id}", updateCustomer);
 
             if (response.IsSuccessStatusCode)
             {
@@ -117,7 +141,7 @@ namespace MiniSupermarket.WinForms
             }
             else
             {
-                MessageBox.Show("Cập nhật thất bại!", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(await ApiErrorHelper.DescribeAsync(response, "Cập nhật thất bại!"), "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -135,7 +159,8 @@ namespace MiniSupermarket.WinForms
 
             if (confirm == DialogResult.Yes)
             {
-                var response = await _client.DeleteAsync($"customers/{id}");
+                using var client = GetAuthenticatedClient();
+                var response = await client.DeleteAsync($"customers/{id}");
 
                 if (response.IsSuccessStatusCode)
                 {
@@ -145,7 +170,7 @@ namespace MiniSupermarket.WinForms
                 }
                 else
                 {
-                    MessageBox.Show("Xóa thất bại!", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(await ApiErrorHelper.DescribeAsync(response, "Xóa thất bại!"), "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             }
         }
@@ -163,7 +188,8 @@ namespace MiniSupermarket.WinForms
 
             try
             {
-                var result = await _client.GetFromJsonAsync<List<CustomerDto>>($"customers/search?keyword={Uri.EscapeDataString(keyword)}");
+                using var client = GetAuthenticatedClient();
+                var result = await client.GetFromJsonAsync<List<CustomerDto>>($"customers/search?keyword={Uri.EscapeDataString(keyword)}");
                 dgvCustomers.DataSource = result;
             }
             catch (Exception)

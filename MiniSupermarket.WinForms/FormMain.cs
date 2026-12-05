@@ -6,6 +6,8 @@
         public FormMain()
         {
             InitializeComponent();
+            // Hiển thị vai trò đang đăng nhập trên tiêu đề
+            this.Text += $" - Quyền: {SessionManager.CurrentRole}";
         }
 
         private void btnCategories_Click(object sender, EventArgs e)

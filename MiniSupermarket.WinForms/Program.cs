@@ -6,7 +6,8 @@
         static void Main()
         {
             ApplicationConfiguration.Initialize();
-            Application.Run(new FormMain());
+            // Form khởi chạy đầu tiên là FormLogin (đăng nhập xong mới vào FormMain)
+            Application.Run(new FormLogin());
         }
     }
 }

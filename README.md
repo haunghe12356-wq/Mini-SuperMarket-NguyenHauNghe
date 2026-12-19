@@ -1,3 +1,23 @@
+# Daiso Mini – Phần mềm bán lẻ và quản lý tồn kho
+
+## Buổi 4 – Giao diện một cửa sổ
+
+FormMain là khung điều hướng gồm thanh bên, tiêu đề và vùng nội dung. Các form được nhúng vào vùng nội dung khi chọn chức năng. Form cũ được giải phóng khi chuyển màn hình.
+
+| Màn hình | Chức năng hiện có |
+|---|---|
+| FormPOS | Nhập mã vạch, lập giỏ, kiểm tra số lượng theo tồn kho đã tải, tính tổng và tiền thừa |
+| FormProductManagement | Xem sản phẩm, tìm theo tên hoặc mã vạch, lọc hàng tồn không quá 20 |
+| FormCategoryManagement | Quản lý nhóm hàng |
+| FormCustomerManagement | Quản lý khách hàng |
+| FormQuickReport | Báo cáo doanh thu theo ngày |
+| FormStockMovement | Nhập hoặc xuất số lượng tồn kho |
+
+**Phạm vi hiện tại:** POS lưu hóa đơn và trừ tồn kho trong một giao dịch SQL Server. Thanh toán yêu cầu số điện thoại khách hàng đã đăng ký. Báo cáo nhanh hiển thị số hóa đơn, doanh thu và mặt hàng bán chạy theo ngày. Màn hình tồn kho hiện chỉ hiển thị dữ liệu. Điều hướng theo vai trò và quản trị tài khoản chưa hoàn tất.
+
+Chạy API và WinForms theo hướng dẫn bên dưới. API cần SQL Server và địa chỉ API phải khớp với địa chỉ cấu hình trong ứng dụng.
+
+---
 # Mini-SuperMarket-NguyenHauNghe
 
 Bài thực hành Buổi 1 + Buổi 2 + Buổi 3 - Lập trình Ứng dụng .NET Core: **Hệ thống quản lý siêu thị mini** (Backend Web API + WinForms Client).
@@ -126,3 +146,6 @@ Muốn tự sinh lại Migration theo đúng quy trình của tài liệu: xóa 
 5. Với Token cashier: `POST /api/customers` có `phoneNumber = "12345"` hoặc `rewardPoints = -10` -> **400 BadRequest**; `DELETE /api/customers/1` -> **403**. Với Token admin -> **204 NoContent**.
 
 > API chạy tại `https://localhost:7123` (cấu hình trong `Properties/launchSettings.json`). Nếu đổi port, sửa `BaseAddress` trong `SessionManager.cs`, `FormLogin.cs`, `FormCategoryManagement.cs` và `FormCustomerManagement.cs` cho khớp.
+
+
+

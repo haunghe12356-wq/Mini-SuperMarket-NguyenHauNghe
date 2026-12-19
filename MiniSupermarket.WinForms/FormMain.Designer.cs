@@ -37,7 +37,6 @@ namespace MiniSupermarket.WinForms
             this.btnCategories.TabIndex = 1;
             this.btnCategories.Text = "Quản lý Nhóm hàng";
             this.btnCategories.UseVisualStyleBackColor = true;
-            this.btnCategories.Click += new System.EventHandler(this.btnCategories_Click);
             // btnCustomers
             this.btnCustomers.Location = new System.Drawing.Point(60, 160);
             this.btnCustomers.Name = "btnCustomers";
@@ -45,7 +44,6 @@ namespace MiniSupermarket.WinForms
             this.btnCustomers.TabIndex = 2;
             this.btnCustomers.Text = "Quản lý Khách hàng";
             this.btnCustomers.UseVisualStyleBackColor = true;
-            this.btnCustomers.Click += new System.EventHandler(this.btnCustomers_Click);
             // btnLogout
             this.btnLogout.Location = new System.Drawing.Point(60, 240);
             this.btnLogout.Name = "btnLogout";
@@ -53,7 +51,6 @@ namespace MiniSupermarket.WinForms
             this.btnLogout.TabIndex = 3;
             this.btnLogout.Text = "Đăng xuất";
             this.btnLogout.UseVisualStyleBackColor = true;
-            this.btnLogout.Click += new System.EventHandler(this.btnLogout_Click);
             // FormMain
             this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;

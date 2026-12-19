@@ -156,6 +156,92 @@ namespace MiniSupermarket.API.Controllers
             return NoContent();
         }
 
+        [HttpPost("stock-adjustment")]
+        public async Task<IActionResult> AdjustStock(StockAdjustmentRequest request)
+        {
+            if (request.ProductId <= 0 || request.Quantity <= 0 || request.Quantity > 1000000 ||
+                (request.Type != "in" && request.Type != "out"))
+                return BadRequest(new { message = "Thông tin nhập xuất kho không hợp lệ." });
+
+            int delta = request.Type == "in" ? request.Quantity : -request.Quantity;
+            var query = _context.Products.Where(p => p.ProductId == request.ProductId &&
+                p.StockQuantity >= (delta < 0 ? -delta : 0) &&
+                p.StockQuantity <= int.MaxValue - (delta > 0 ? delta : 0));
+            int affected = await query.ExecuteUpdateAsync(setters =>
+                setters.SetProperty(p => p.StockQuantity, p => p.StockQuantity + delta));
+            if (affected == 0)
+                return Conflict(new { message = "Không tìm thấy sản phẩm hoặc số lượng xuất vượt tồn kho." });
+            return Ok(new { message = "Đã cập nhật tồn kho." });
+        }
+
+        [HttpPost("checkout")]
+        public async Task<IActionResult> Checkout(CheckoutRequest request)
+        {
+            if (request.Items == null || request.Items.Count == 0 ||
+                request.Items.Any(i => i.ProductId <= 0 || i.Quantity <= 0))
+                return BadRequest(new { message = "Giỏ hàng không hợp lệ." });
+
+            var quantities = request.Items.GroupBy(i => i.ProductId)
+                .ToDictionary(g => g.Key, g => g.Sum(i => (long)i.Quantity));
+            await using var transaction = await _context.Database.BeginTransactionAsync(
+                System.Data.IsolationLevel.Serializable);
+            var customer = await _context.Customers.FirstOrDefaultAsync(c => c.PhoneNumber == request.PhoneNumber);
+            if (customer == null)
+                return BadRequest(new { message = "Không tìm thấy khách hàng theo số điện thoại." });
+
+            var ids = quantities.Keys.OrderBy(id => id).ToList();
+            var products = await _context.Products.Where(p => ids.Contains(p.ProductId))
+                .OrderBy(p => p.ProductId).ToListAsync();
+            if (products.Count != ids.Count || products.Any(p => quantities[p.ProductId] > p.StockQuantity))
+                return Conflict(new { message = "Sản phẩm không tồn tại hoặc không đủ tồn kho." });
+
+            var order = new Order
+            {
+                OrderCode = "HD" + Guid.NewGuid().ToString("N"),
+                CreatedDate = DateTime.Now,
+                CustomerId = customer.CustomerId,
+                CashierUsername = User.Identity?.Name ?? "POS"
+            };
+            foreach (var product in products)
+            {
+                int quantity = (int)quantities[product.ProductId];
+                decimal lineTotal = product.Price * quantity;
+                product.StockQuantity -= quantity;
+                order.TotalItems += quantity;
+                order.FinalAmount += lineTotal;
+                order.OrderDetails.Add(new OrderDetail
+                {
+                    ProductId = product.ProductId, Quantity = quantity,
+                    UnitPrice = product.Price, LineTotal = lineTotal
+                });
+            }
+            if (request.CashReceived < order.FinalAmount)
+                return BadRequest(new { message = "Tiền khách đưa chưa đủ. Hóa đơn chưa được lưu." });
+            order.RewardPoints = (int)Math.Min(1000000 - customer.RewardPoints, Math.Floor(order.FinalAmount / 10000m));
+            customer.RewardPoints += order.RewardPoints;
+            _context.Orders.Add(order);
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return Ok(new { order.OrderCode, order.FinalAmount, order.RewardPoints, Change = request.CashReceived - order.FinalAmount });
+        }
+
+        [HttpGet("daily-sales")]
+        public async Task<IActionResult> DailySales([FromQuery] DateTime date)
+        {
+            var start = date.Date;
+            var end = start.AddDays(1);
+            var orders = _context.Orders.AsNoTracking().Where(o => o.CreatedDate >= start && o.CreatedDate < end);
+            var count = await orders.CountAsync();
+            var revenue = await orders.SumAsync(o => (decimal?)o.FinalAmount) ?? 0m;
+            var best = await _context.OrderDetails.AsNoTracking()
+                .Where(d => d.Order!.CreatedDate >= start && d.Order.CreatedDate < end)
+                .GroupBy(d => new { d.ProductId, d.Product!.ProductName })
+                .Select(g => new { g.Key.ProductId, g.Key.ProductName, Quantity = g.Sum(d => d.Quantity) })
+                .OrderByDescending(x => x.Quantity).ThenBy(x => x.ProductId)
+                .FirstOrDefaultAsync();
+            return Ok(new { TotalOrders = count, TotalRevenue = revenue, BestSeller = best?.ProductName });
+        }
+
         // 9. DELETE: Xóa sản phẩm (DELETE /api/products/{id}) - chỉ Admin
         [HttpDelete("{id}")]
         [Authorize(Roles = "Admin")]
@@ -180,4 +266,8 @@ namespace MiniSupermarket.API.Controllers
             return NoContent();
         }
     }
+
+    public record CheckoutItem(int ProductId, int Quantity);
+    public record CheckoutRequest(string PhoneNumber, decimal CashReceived, List<CheckoutItem> Items);
+    public record StockAdjustmentRequest(int ProductId, string Type, int Quantity);
 }

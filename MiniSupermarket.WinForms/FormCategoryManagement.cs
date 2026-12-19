@@ -7,7 +7,7 @@ namespace MiniSupermarket.WinForms
     public partial class FormCategoryManagement : Form
     {
         // Tạo HttpClient có gắn kèm Token bảo mật (Đảm bảo số Port https://localhost:7123 khớp với API của bạn)
-        private HttpClient GetAuthenticatedClient()
+        internal static HttpClient GetAuthenticatedClient()
         {
             var client = new HttpClient
             {
